@@ -1,0 +1,40 @@
+using CryptoTracker.Application.Interfaces;
+using CryptoTracker.Infrastructure.Services;
+using CryptoTracker.Api.Exceptions;
+using CryptoTracker.Application.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+
+builder.Services.AddControllers();
+builder.Services.AddScoped<ICoinService, CoinService>();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+builder.Services.AddHttpClient<ICoinMarketDataService, BinanceCoinMarketDataService>(client =>
+{
+    client.BaseAddress = new Uri("https://data-api.binance.vision/");
+});
+
+//builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();

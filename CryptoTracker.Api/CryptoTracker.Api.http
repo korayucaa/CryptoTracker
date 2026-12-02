@@ -1,0 +1,6 @@
+@CryptoTracker.Api_HostAddress = http://localhost:5167
+
+GET {{CryptoTracker.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
