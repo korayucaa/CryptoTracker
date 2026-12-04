@@ -25,6 +25,17 @@ namespace CryptoTracker.Api.Controllers
             [FromQuery] int pageSize = 10,
             CancellationToken cancellationToken = default)
         {
+            if (!string.IsNullOrWhiteSpace(sortBy) &&
+                !sortBy.Equals("priceChange", StringComparison.OrdinalIgnoreCase) &&
+                !sortBy.Equals("volume", StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest(new ApiResponse<PagedResponse<CoinResponseDto>>
+                {
+                    Success = false,
+                    Message = "Geçersiz sortBy değeri. Kullanılabilir değerler: priceChange, volume.",
+                    Data = null
+                });
+            }
             var coins = await _coinService.GetCoinsAsync(
                 symbol,
                 sortBy,
