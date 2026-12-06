@@ -2,6 +2,7 @@
 using System.Net;
 using CryptoTracker.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CryptoTracker.Api.Tests;
 
@@ -21,7 +22,8 @@ public class BinanceCoinMarketDataServiceTests
 
         var service = new BinanceCoinMarketDataService(
             httpClient,
-            memoryCache);
+            memoryCache,
+            NullLogger<BinanceCoinMarketDataService>.Instance);
 
         // Act: Servisi iki kez çağır
         var firstResult = await service.GetCoinsAsync();
