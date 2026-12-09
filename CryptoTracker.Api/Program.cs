@@ -2,6 +2,9 @@ using CryptoTracker.Application.Interfaces;
 using CryptoTracker.Infrastructure.Services;
 using CryptoTracker.Api.Exceptions;
 using CryptoTracker.Application.Services;
+using CryptoTracker.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using CryptoTracker.Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +20,10 @@ builder.Services.AddHttpLogging(options =>
         Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.Duration;
 });
 builder.Services.AddMemoryCache();
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddScoped<ICoinRepository, CoinRepository>();
 builder.Services.AddScoped<ICoinService, CoinService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();

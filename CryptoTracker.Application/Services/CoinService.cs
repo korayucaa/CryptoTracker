@@ -8,10 +8,14 @@ namespace CryptoTracker.Application.Services
     public class CoinService : ICoinService
     {
         private readonly ICoinMarketDataService _coinMarketDataService;
+        private readonly ICoinRepository _coinRepository;
 
-        public CoinService(ICoinMarketDataService coinMarketDataService)
+        public CoinService(
+            ICoinMarketDataService coinMarketDataService,
+            ICoinRepository coinRepository)
         {
             _coinMarketDataService = coinMarketDataService;
+            _coinRepository = coinRepository;
         }
 
         public async Task<PagedResponse<CoinResponseDto>> GetCoinsAsync(
@@ -24,6 +28,8 @@ namespace CryptoTracker.Application.Services
         {
             var coins = await _coinMarketDataService.GetCoinsAsync(
                 cancellationToken);
+            // Binance verilerini PostgreSQL'e kaydet veya güncelle.
+            await _coinRepository.UpsertCoinsAsync(coins, cancellationToken);
 
             // Sembol filtresi
             if (!string.IsNullOrWhiteSpace(symbol))

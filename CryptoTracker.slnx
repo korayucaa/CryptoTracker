@@ -1,4 +1,11 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".dockerignore" />
+    <File Path=".gitignore" />
+    <File Path="docker-compose.yml" />
+    <File Path="Dockerfile" />
+    <File Path="roadMap.txt" />
+  </Folder>
   <Project Path="CryptoTracker.Api.Tests/CryptoTracker.Api.Tests.csproj" />
   <Project Path="CryptoTracker.Api/CryptoTracker.Api.csproj" Id="d4939e2c-10e9-4a43-81ca-c9e1c31c529b" />
   <Project Path="CryptoTracker.Application/CryptoTracker.Application.csproj" Id="37973a44-d876-4153-94c1-bd04301fd64f" />

@@ -10,4 +10,23 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Host=cryptotracker-db;Port=5432;Database=CryptoTrackerDb;Username=postgres;Password=${POSTGRES_PASSWORD}"
     restart: unless-stopped
+    depends_on:
+      - cryptotracker-db
+
+  cryptotracker-db:
+    image: postgres:18
+    container_name: cryptotracker-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: CryptoTrackerDb
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
