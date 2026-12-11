@@ -1,5 +1,4 @@
-﻿
-using CryptoTracker.Application.Interfaces;
+﻿using CryptoTracker.Application.Interfaces;
 using CryptoTracker.Domain.Entities;
 using CryptoTracker.Infrastructure.Models;
 using Microsoft.Extensions.Caching.Memory;
@@ -19,11 +18,11 @@ namespace CryptoTracker.Infrastructure.Services
              HttpClient httpClient,
              IMemoryCache memoryCache,
              ILogger<BinanceCoinMarketDataService> logger)
-                {
-                    _httpClient = httpClient;
-                    _memoryCache = memoryCache;
-                    _logger = logger;
-                }
+        {
+            _httpClient = httpClient;
+            _memoryCache = memoryCache;
+            _logger = logger;
+        }
 
         public async Task<IReadOnlyList<Coin>> GetCoinsAsync(
             CancellationToken cancellationToken = default)

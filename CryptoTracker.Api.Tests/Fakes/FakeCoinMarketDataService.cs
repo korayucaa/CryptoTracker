@@ -1,14 +1,23 @@
 ﻿
 using CryptoTracker.Application.Interfaces;
 using CryptoTracker.Domain.Entities;
+using System.Net.Http;
 
 namespace CryptoTracker.Api.Tests.Fakes;
 
 public class FakeCoinMarketDataService : ICoinMarketDataService
 {
+    public bool ShouldThrowException { get; set; }
+
     public Task<IReadOnlyList<Coin>> GetCoinsAsync(
         CancellationToken cancellationToken = default)
     {
+        if (ShouldThrowException)
+        {
+            return Task.FromException<IReadOnlyList<Coin>>(
+                new HttpRequestException("Test amaçlı Binance bağlantı hatası."));
+        }
+
         IReadOnlyList<Coin> coins = new List<Coin>
         {
             new Coin

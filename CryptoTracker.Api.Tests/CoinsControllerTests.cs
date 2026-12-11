@@ -13,20 +13,33 @@ namespace CryptoTracker.Api.Tests;
 public class CoinsControllerTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly HttpClient _client;
+    private readonly FakeCoinMarketDataService _fakeMarketDataService;
+
 
     public CoinsControllerTests(WebApplicationFactory<Program> factory)
     {
+        _fakeMarketDataService = new FakeCoinMarketDataService();
+
+        var fakeCoinRepository = new FakeCoinRepository();
+
         var customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<ICoinMarketDataService>();
-                services.AddScoped<ICoinMarketDataService, FakeCoinMarketDataService>();
+                services.RemoveAll<ICoinRepository>();
+
+                services.AddSingleton<ICoinMarketDataService>(
+                    _fakeMarketDataService);
+
+                services.AddSingleton<ICoinRepository>(
+                    fakeCoinRepository);
             });
         });
 
         _client = customFactory.CreateClient();
     }
+
 
     [Fact]
     public async Task GetCoins_WithInvalidSortBy_ReturnsBadRequest()
@@ -341,6 +354,37 @@ public class CoinsControllerTests : IClassFixture<WebApplicationFactory<Program>
             root.GetProperty("message").GetString());
 
         Assert.True(root.TryGetProperty("data", out _));
+    }
+
+    [Fact]
+    public async Task GetCoins_WhenBinanceFails_ReturnsCoinsFromRepository()
+    {
+        // Arrange
+        _fakeMarketDataService.ShouldThrowException = true;
+
+        // Act
+        var response = await _client.GetAsync("/api/Coins");
+
+        var content = await response.Content.ReadAsStringAsync();
+
+        using var jsonDocument = JsonDocument.Parse(content);
+
+        var items = jsonDocument.RootElement
+            .GetProperty("data")
+            .GetProperty("items");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        Assert.Single(items.EnumerateArray());
+
+        Assert.Equal(
+            "BTCUSDT",
+            items[0].GetProperty("symbol").GetString());
+
+        Assert.Equal(
+            90000,
+            items[0].GetProperty("currentPrice").GetDecimal());
     }
 
 }

@@ -1,7 +1,11 @@
-﻿using CryptoTracker.Application.DTOs;
+﻿
+using CryptoTracker.Application.DTOs;
 using CryptoTracker.Application.Interfaces;
 using CryptoTracker.Application.Mappings;
 using CryptoTracker.Application.Models;
+using CryptoTracker.Domain.Entities;
+using Microsoft.Extensions.Logging;
+using System.Net.Http;
 
 namespace CryptoTracker.Application.Services
 {
@@ -9,13 +13,16 @@ namespace CryptoTracker.Application.Services
     {
         private readonly ICoinMarketDataService _coinMarketDataService;
         private readonly ICoinRepository _coinRepository;
+        private readonly ILogger<CoinService> _logger;
 
         public CoinService(
             ICoinMarketDataService coinMarketDataService,
-            ICoinRepository coinRepository)
+            ICoinRepository coinRepository,
+            ILogger<CoinService> logger)
         {
             _coinMarketDataService = coinMarketDataService;
             _coinRepository = coinRepository;
+            _logger = logger;
         }
 
         public async Task<PagedResponse<CoinResponseDto>> GetCoinsAsync(
@@ -26,10 +33,47 @@ namespace CryptoTracker.Application.Services
             int pageSize,
             CancellationToken cancellationToken = default)
         {
-            var coins = await _coinMarketDataService.GetCoinsAsync(
-                cancellationToken);
-            // Binance verilerini PostgreSQL'e kaydet veya güncelle.
-            await _coinRepository.UpsertCoinsAsync(coins, cancellationToken);
+            IReadOnlyList<Coin> coins;
+
+            try
+            {
+                _logger.LogInformation(
+                    "Binance API üzerinden güncel coin verileri alınıyor.");
+
+                coins = await _coinMarketDataService.GetCoinsAsync(
+                    cancellationToken);
+
+                await _coinRepository.UpsertCoinsAsync(
+                    coins,
+                    cancellationToken);
+
+                _logger.LogInformation(
+                    "Binance üzerinden {CoinCount} coin alındı ve PostgreSQL'e kaydedildi.",
+                    coins.Count);
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Binance API bağlantısı başarısız. PostgreSQL yedek verileri kullanılacak.");
+
+                coins = await _coinRepository.GetAllCoinsAsync(
+                    cancellationToken);
+            }
+            catch (TaskCanceledException ex)
+                when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Binance API isteği zaman aşımına uğradı. PostgreSQL yedek verileri kullanılacak.");
+
+                coins = await _coinRepository.GetAllCoinsAsync(
+                    cancellationToken);
+            }
+
+            _logger.LogInformation(
+                "İşlem için {CoinCount} coin verisi hazır.",
+                coins.Count);
 
             // Sembol filtresi
             if (!string.IsNullOrWhiteSpace(symbol))

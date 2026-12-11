@@ -48,4 +48,11 @@ public class CoinRepository : ICoinRepository
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+    public async Task<IReadOnlyList<Coin>> GetAllCoinsAsync(
+    CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Coins
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+    }
 }
