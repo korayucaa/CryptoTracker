@@ -1,4 +1,6 @@
-﻿using CryptoTracker.Application.Interfaces;
+﻿
+using CryptoTracker.Application.Interfaces;
+using CryptoTracker.Application.Models;
 using CryptoTracker.Domain.Entities;
 using CryptoTracker.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -48,11 +50,60 @@ public class CoinRepository : ICoinRepository
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
-    public async Task<IReadOnlyList<Coin>> GetAllCoinsAsync(
-    CancellationToken cancellationToken = default)
+
+    public async Task<CoinQueryResult> GetPagedCoinsAsync(
+        string? symbol,
+        string? sortBy,
+        bool descending,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
     {
-        return await _dbContext.Coins
-            .AsNoTracking()
+        // Başlangıç sorgusu: Verileri henüz veritabanından çekmiyoruz.
+        IQueryable<Coin> query = _dbContext.Coins.AsNoTracking();
+
+        // Sembol filtresi
+        if (!string.IsNullOrWhiteSpace(symbol))
+        {
+            query = query.Where(coin =>
+                EF.Functions.ILike(coin.Symbol, $"%{symbol}%"));
+        }
+
+        // Filtreleme sonrası toplam kayıt sayısı
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        // Sıralama
+        if (sortBy?.Equals(
+            "priceChange",
+            StringComparison.OrdinalIgnoreCase) == true)
+        {
+            query = descending
+                ? query.OrderByDescending(coin => coin.PriceChange24h)
+                : query.OrderBy(coin => coin.PriceChange24h);
+        }
+        else if (sortBy?.Equals(
+            "volume",
+            StringComparison.OrdinalIgnoreCase) == true)
+        {
+            query = descending
+                ? query.OrderByDescending(coin => coin.Volume24h)
+                : query.OrderBy(coin => coin.Volume24h);
+        }
+        else
+        {
+            query = query.OrderBy(coin => coin.Id);
+        }
+
+        // Sayfalama
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
+
+        return new CoinQueryResult
+        {
+            Items = items,
+            TotalCount = totalCount
+        };
     }
 }

@@ -25,6 +25,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<ICoinRepository, CoinRepository>();
 builder.Services.AddScoped<ICoinService, CoinService>();
+builder.Services.AddHostedService<CoinBackgroundService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpClient<ICoinMarketDataService, BinanceCoinMarketDataService>(client =>

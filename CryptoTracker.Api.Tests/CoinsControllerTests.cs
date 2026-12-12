@@ -1,5 +1,4 @@
 ﻿
-using System.Net;
 using CryptoTracker.Api.Tests.Fakes;
 using CryptoTracker.Application.Interfaces;
 using Microsoft.AspNetCore.Hosting;
@@ -7,6 +6,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using System.Net;
 using System.Text.Json;
 namespace CryptoTracker.Api.Tests;
 
@@ -26,6 +27,7 @@ public class CoinsControllerTests : IClassFixture<WebApplicationFactory<Program>
         {
             builder.ConfigureTestServices(services =>
             {
+                services.RemoveAll<IHostedService>();
                 services.RemoveAll<ICoinMarketDataService>();
                 services.RemoveAll<ICoinRepository>();
 
@@ -356,12 +358,10 @@ public class CoinsControllerTests : IClassFixture<WebApplicationFactory<Program>
         Assert.True(root.TryGetProperty("data", out _));
     }
 
-    [Fact]
-    public async Task GetCoins_WhenBinanceFails_ReturnsCoinsFromRepository()
-    {
-        // Arrange
-        _fakeMarketDataService.ShouldThrowException = true;
 
+    [Fact]
+    public async Task GetCoins_ReturnsCoinsFromRepository()
+    {
         // Act
         var response = await _client.GetAsync("/api/Coins");
 
@@ -376,15 +376,16 @@ public class CoinsControllerTests : IClassFixture<WebApplicationFactory<Program>
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        Assert.Single(items.EnumerateArray());
+        Assert.Equal(3, items.GetArrayLength());
 
         Assert.Equal(
             "BTCUSDT",
             items[0].GetProperty("symbol").GetString());
 
         Assert.Equal(
-            90000,
+            95000m,
             items[0].GetProperty("currentPrice").GetDecimal());
     }
+
 
 }
