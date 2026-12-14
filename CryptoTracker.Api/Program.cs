@@ -20,6 +20,14 @@ builder.Services.AddHttpLogging(options =>
         Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.Duration;
 });
 builder.Services.AddMemoryCache();
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration =
+        builder.Configuration.GetConnectionString("Redis")
+        ?? "localhost:6379";
+
+    options.InstanceName = "CryptoTracker:";
+});
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));

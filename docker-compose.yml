@@ -11,10 +11,14 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: "Host=cryptotracker-db;Port=5432;Database=CryptoTrackerDb;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Redis: redis:6379
     restart: unless-stopped
     depends_on:
-      - cryptotracker-db
-
+      cryptotracker-db:
+        condition: service_started
+      redis:
+        condition: service_healthy
+        
   cryptotracker-db:
     image: postgres:18
     container_name: cryptotracker-db
@@ -27,6 +31,18 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql
     restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: cryptotracker-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 volumes:
   postgres_data:
