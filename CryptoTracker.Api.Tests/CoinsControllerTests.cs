@@ -11,36 +11,18 @@ using System.Net;
 using System.Text.Json;
 namespace CryptoTracker.Api.Tests;
 
-public class CoinsControllerTests : IClassFixture<WebApplicationFactory<Program>>
+
+public class CoinsControllerTests : IClassFixture<CustomWebApplicationFactory>
 {
     private readonly HttpClient _client;
-    private readonly FakeCoinMarketDataService _fakeMarketDataService;
 
-
-    public CoinsControllerTests(WebApplicationFactory<Program> factory)
+    public CoinsControllerTests(CustomWebApplicationFactory factory)
     {
-        _fakeMarketDataService = new FakeCoinMarketDataService();
-
-        var fakeCoinRepository = new FakeCoinRepository();
-
-        var customFactory = factory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<IHostedService>();
-                services.RemoveAll<ICoinMarketDataService>();
-                services.RemoveAll<ICoinRepository>();
-
-                services.AddSingleton<ICoinMarketDataService>(
-                    _fakeMarketDataService);
-
-                services.AddSingleton<ICoinRepository>(
-                    fakeCoinRepository);
-            });
-        });
-
-        _client = customFactory.CreateClient();
+        _client = factory.CreateClient();
     }
+
+    // Mevcut [Fact] test metotlarınız buradan devam edecek.
+
 
 
     [Fact]

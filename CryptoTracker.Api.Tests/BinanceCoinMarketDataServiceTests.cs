@@ -1,10 +1,11 @@
 ﻿
-using System.Collections.Concurrent;
-using System.Net;
+using CryptoTracker.Api.Tests.Fakes;
 using CryptoTracker.Domain.Entities;
 using CryptoTracker.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Collections.Concurrent;
+using System.Net;
 
 namespace CryptoTracker.Api.Tests;
 
@@ -70,9 +71,35 @@ public class BinanceCoinMarketDataServiceTests
         Assert.Equal("BTCUSDT", result[0].Symbol);
     }
 
+    [Fact]
+    public async Task GetCoinsAsync_WhenCalledConcurrently_SendsOnlyOneBinanceRequest()
+    {
+        // Arrange
+        var handler = new FakeHttpMessageHandler
+        {
+            DelayMilliseconds = 300
+        };
+
+        var cache = new FakeDistributedCache();
+        var service = CreateService(handler, cache);
+
+        // Act
+        var tasks = Enumerable.Range(0, 10)
+            .Select(_ => service.GetCoinsAsync());
+
+        var results = await Task.WhenAll(tasks);
+
+        // Assert
+        Assert.Equal(1, handler.RequestCount);
+        Assert.All(results, result => Assert.Single(result));
+    }
+
+
     private static BinanceCoinMarketDataService CreateService(
         FakeHttpMessageHandler handler,
-        FakeDistributedCache cache)
+        FakeDistributedCache cache,
+        FakeRedisLockService? lockService = null,
+        RedisCircuitBreaker? circuitBreaker = null)
     {
         var httpClient = new HttpClient(handler)
         {
@@ -82,40 +109,51 @@ public class BinanceCoinMarketDataServiceTests
         return new BinanceCoinMarketDataService(
             httpClient,
             cache,
-            NullLogger<BinanceCoinMarketDataService>.Instance);
+            lockService ?? new FakeRedisLockService(),
+            NullLogger<BinanceCoinMarketDataService>.Instance,
+            circuitBreaker ?? new RedisCircuitBreaker());
     }
 
     private class FakeHttpMessageHandler : HttpMessageHandler
     {
-        public int RequestCount { get; private set; }
+        private int _requestCount;
 
-        protected override Task<HttpResponseMessage> SendAsync(
+        public int RequestCount => _requestCount;
+
+
+        public int DelayMilliseconds { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            RequestCount++;
+            Interlocked.Increment(ref _requestCount);
+
+            if (DelayMilliseconds > 0)
+            {
+                await Task.Delay(DelayMilliseconds, cancellationToken);
+            }
 
             var json = """
-            [
-                {
-                    "symbol": "BTCUSDT",
-                    "lastPrice": "95000.50",
-                    "priceChangePercent": "2.5",
-                    "quoteVolume": "1000000"
-                }
-            ]
-            """;
+    [
+        {
+            "symbol": "BTCUSDT",
+            "lastPrice": "95000.50",
+            "priceChangePercent": "2.5",
+            "quoteVolume": "1000000"
+        }
+    ]
+    """;
 
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
                     json,
                     System.Text.Encoding.UTF8,
                     "application/json")
             };
-
-            return Task.FromResult(response);
         }
+
     }
 
     private class FakeDistributedCache : IDistributedCache
@@ -185,5 +223,29 @@ public class BinanceCoinMarketDataServiceTests
             _cache.TryRemove(key, out _);
             return Task.CompletedTask;
         }
+
     }
+    [Fact]
+    public async Task GetCoinsAsync_WhenRedisLockFails_FallsBackToBinance()
+    {
+        // Arrange
+        var handler = new FakeHttpMessageHandler();
+        var cache = new FakeDistributedCache();
+
+        var lockService = new FakeRedisLockService
+        {
+            ThrowOnAcquire = true
+        };
+
+        var service = CreateService(handler, cache, lockService);
+
+        // Act
+        var coins = await service.GetCoinsAsync();
+
+        // Assert
+        Assert.NotEmpty(coins);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+
 }

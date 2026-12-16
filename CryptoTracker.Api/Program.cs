@@ -5,6 +5,7 @@ using CryptoTracker.Application.Services;
 using CryptoTracker.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using CryptoTracker.Infrastructure.Repositories;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,14 +21,27 @@ builder.Services.AddHttpLogging(options =>
         Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.Duration;
 });
 builder.Services.AddMemoryCache();
+
+
+var redisConnectionString =
+    builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+
+var redisConfiguration =
+    $"{redisConnectionString},abortConnect=false";
+
 builder.Services.AddStackExchangeRedisCache(options =>
 {
-    options.Configuration =
-        builder.Configuration.GetConnectionString("Redis")
-        ?? "localhost:6379";
-
+    options.Configuration = redisConfiguration;
     options.InstanceName = "CryptoTracker:";
 });
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(
+    ConnectionMultiplexer.Connect(redisConfiguration));
+
+
+builder.Services.AddSingleton<IRedisLockService, RedisLockService>();
+builder.Services.AddSingleton<RedisCircuitBreaker>();
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
