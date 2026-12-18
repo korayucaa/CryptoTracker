@@ -6,7 +6,7 @@ using CryptoTracker.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using CryptoTracker.Infrastructure.Repositories;
 using StackExchange.Redis;
-
+using CryptoTracker.Api.Middleware;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -27,7 +27,7 @@ var redisConnectionString =
     builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
 
 var redisConfiguration =
-    $"{redisConnectionString},abortConnect=false";
+    $"{redisConnectionString},abortConnect=false,defaultDatabase=1";
 
 builder.Services.AddStackExchangeRedisCache(options =>
 {
@@ -73,6 +73,11 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+if (builder.Configuration.GetValue<bool>(
+    "RateLimiting:Enabled", true))
+{
+    app.UseMiddleware<RedisRateLimitingMiddleware>();
+}
 app.UseAuthorization();
 
 app.MapControllers();

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Configuration;
 
 namespace CryptoTracker.Api.Tests;
 
@@ -22,6 +23,17 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddSingleton<ICoinMarketDataService, FakeCoinMarketDataService>();
             services.AddSingleton<ICoinRepository, FakeCoinRepository>();
+        });
+        builder.ConfigureAppConfiguration((_, configuration) =>
+        {
+            configuration.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Redis"] =
+                        "localhost:6379,defaultDatabase=2",
+
+                    ["RateLimiting:Enabled"] = "false"
+                });
         });
     }
 }
