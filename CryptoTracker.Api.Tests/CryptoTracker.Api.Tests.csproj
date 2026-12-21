@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CryptoTracker.Api\CryptoTracker.Api.csproj" />
+    <ProjectReference Include="..\CryptoTracker.Application\CryptoTracker.Application.csproj" />
   </ItemGroup>
 
 </Project>

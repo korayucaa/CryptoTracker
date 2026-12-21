@@ -2,6 +2,8 @@
 using CryptoTracker.Application.Models;
 using CryptoTracker.Application.DTOs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace CryptoTracker.Api.Controllers
 {
@@ -15,7 +17,38 @@ namespace CryptoTracker.Api.Controllers
         {
             _coinService = coinService;
         }
+        [HttpGet("me")]
+        [Authorize]
+        public IActionResult GetCurrentUser()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var email = User.FindFirstValue(ClaimTypes.Email);
+            var username = User.FindFirstValue(ClaimTypes.Name);
+            var role = User.FindFirstValue(ClaimTypes.Role);
 
+            return Ok(new
+            {
+                success = true,
+                message = "Kullanıcı bilgileri başarıyla getirildi.",
+                data = new
+                {
+                    userId,
+                    username,
+                    email,
+                    role
+                }
+            });
+        }
+        [HttpGet("admin")]
+        [Authorize(Roles = "Admin")]
+        public IActionResult AdminOnly()
+        {
+            return Ok(new
+            {
+                success = true,
+                message = "Admin erişimi başarılı."
+            });
+        }
         [HttpGet]
         public async Task<ActionResult<ApiResponse<PagedResponse<CoinResponseDto>>>> GetCoins(
             [FromQuery] string? symbol,

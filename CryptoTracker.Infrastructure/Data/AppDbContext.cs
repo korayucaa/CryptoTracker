@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Coin> Coins => Set<Coin>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,6 +20,14 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Coin>()
             .HasIndex(coin => coin.Symbol)
+            .IsUnique();
+
+        modelBuilder.Entity<User>()
+            .HasIndex(user => user.Email)
+            .IsUnique();
+
+        modelBuilder.Entity<User>()
+            .HasIndex(user => user.Username)
             .IsUnique();
     }
 }
