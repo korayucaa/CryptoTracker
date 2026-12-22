@@ -70,4 +70,53 @@ public class AuthController : ControllerBase
             });
         }
     }
+
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(RefreshTokenRequest request)
+    {
+        try
+        {
+            var result = await _authService.RefreshTokenAsync(
+                request.RefreshToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Token başarıyla yenilendi.",
+                data = result
+            });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new
+            {
+                success = false,
+                message = ex.Message
+            });
+        }
+    }
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(
+    [FromBody] RefreshTokenRequest request)
+    {
+        try
+        {
+            await _authService.LogoutAsync(request.RefreshToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Çıkış başarılı."
+            });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new
+            {
+                success = false,
+                message = ex.Message
+            });
+        }
+    }
+
 }
