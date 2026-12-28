@@ -8,7 +8,7 @@ public enum CircuitState
     HalfOpen
 }
 
-public sealed class RedisCircuitBreaker
+public class RedisCircuitBreaker
 {
     private readonly object _lock = new();
     private readonly TimeSpan _cooldownPeriod;
@@ -113,5 +113,17 @@ public sealed class RedisCircuitBreaker
             _state = CircuitState.HalfOpen;
             _halfOpenProbeInProgress = false;
         }
+    }
+}
+
+public sealed class RateLimitCircuitBreaker : RedisCircuitBreaker
+{
+    public RateLimitCircuitBreaker()
+    {
+    }
+
+    public RateLimitCircuitBreaker(TimeSpan cooldownPeriod)
+        : base(cooldownPeriod)
+    {
     }
 }

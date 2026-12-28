@@ -106,4 +106,49 @@ public class CoinRepository : ICoinRepository
             TotalCount = totalCount
         };
     }
+
+    public async Task<Coin?> GetBySymbolAsync(
+        string symbol,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Coins
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                coin => EF.Functions.ILike(coin.Symbol, symbol),
+                cancellationToken);
+    }
+
+    public async Task AddPriceHistoryAsync(
+        IReadOnlyList<CoinPriceHistory> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+            return;
+
+        await _dbContext.CoinPriceHistories.AddRangeAsync(items, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<CoinPriceHistory>> GetPriceHistoryAsync(
+        string symbol,
+        DateTime? from,
+        DateTime? to,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        IQueryable<CoinPriceHistory> query = _dbContext.CoinPriceHistories
+            .AsNoTracking()
+            .Where(history => EF.Functions.ILike(history.Symbol, symbol));
+
+        if (from.HasValue)
+            query = query.Where(history => history.RecordedAt >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(history => history.RecordedAt <= to.Value);
+
+        return await query
+            .OrderByDescending(history => history.RecordedAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+    }
 }

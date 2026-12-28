@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Coin> Coins => Set<Coin>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<CoinPriceHistory> CoinPriceHistories => Set<CoinPriceHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,6 +46,17 @@ public class AppDbContext : DbContext
                 .WithMany(user => user.RefreshTokens)
                 .HasForeignKey(rt => rt.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CoinPriceHistory>(entity =>
+        {
+            entity.HasKey(history => history.Id);
+
+            entity.Property(history => history.Symbol)
+                .IsRequired()
+                .HasMaxLength(32);
+
+            entity.HasIndex(history => new { history.Symbol, history.RecordedAt });
         });
     }
 

@@ -12,5 +12,16 @@ namespace CryptoTracker.Application.Interfaces
             int page,
             int pageSize,
             CancellationToken cancellationToken = default);
+
+        Task<CoinResponseDto?> GetCoinBySymbolAsync(
+            string symbol,
+            CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<CoinPriceHistoryDto>> GetPriceHistoryAsync(
+            string symbol,
+            DateTime? from,
+            DateTime? to,
+            int limit,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -111,4 +111,66 @@ public class FakeCoinRepository : ICoinRepository
             TotalCount = totalCount
         });
     }
+
+    public Task<Coin?> GetBySymbolAsync(
+        string symbol,
+        CancellationToken cancellationToken = default)
+    {
+        var coin = _coins.FirstOrDefault(item =>
+            item.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
+
+        return Task.FromResult(coin);
+    }
+
+    public Task AddPriceHistoryAsync(
+        IReadOnlyList<CoinPriceHistory> items,
+        CancellationToken cancellationToken = default)
+    {
+        _history.AddRange(items);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<CoinPriceHistory>> GetPriceHistoryAsync(
+        string symbol,
+        DateTime? from,
+        DateTime? to,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        IEnumerable<CoinPriceHistory> query = _history.Where(item =>
+            item.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
+
+        if (from.HasValue)
+            query = query.Where(item => item.RecordedAt >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(item => item.RecordedAt <= to.Value);
+
+        var items = query
+            .OrderByDescending(item => item.RecordedAt)
+            .Take(limit)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<CoinPriceHistory>>(items);
+    }
+
+    private readonly List<CoinPriceHistory> _history =
+    [
+        new CoinPriceHistory
+        {
+            Symbol = "BTCUSDT",
+            Price = 94000m,
+            Volume24h = 900000m,
+            PriceChange24h = 1.2m,
+            RecordedAt = DateTime.UtcNow.AddMinutes(-10)
+        },
+        new CoinPriceHistory
+        {
+            Symbol = "BTCUSDT",
+            Price = 95000m,
+            Volume24h = 1000000m,
+            PriceChange24h = 2.5m,
+            RecordedAt = DateTime.UtcNow.AddMinutes(-1)
+        }
+    ];
 }

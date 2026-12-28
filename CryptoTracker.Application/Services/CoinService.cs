@@ -62,4 +62,43 @@ public class CoinService : ICoinService
             TotalPages = totalPages
         };
     }
+
+    public async Task<CoinResponseDto?> GetCoinBySymbolAsync(
+        string symbol,
+        CancellationToken cancellationToken = default)
+    {
+        var coin = await _coinRepository.GetBySymbolAsync(
+            symbol,
+            cancellationToken);
+
+        return coin?.ToDto();
+    }
+
+    public async Task<IReadOnlyList<CoinPriceHistoryDto>> GetPriceHistoryAsync(
+        string symbol,
+        DateTime? from,
+        DateTime? to,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        limit = Math.Clamp(limit, 1, 1000);
+
+        var history = await _coinRepository.GetPriceHistoryAsync(
+            symbol,
+            from,
+            to,
+            limit,
+            cancellationToken);
+
+        return history
+            .Select(item => new CoinPriceHistoryDto
+            {
+                Symbol = item.Symbol,
+                Price = item.Price,
+                Volume24h = item.Volume24h,
+                PriceChange24h = item.PriceChange24h,
+                RecordedAt = item.RecordedAt
+            })
+            .ToList();
+    }
 }

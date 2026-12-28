@@ -1,5 +1,5 @@
-﻿using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
+﻿using CryptoTracker.Application.Models;
+using Microsoft.AspNetCore.Diagnostics;
 
 namespace CryptoTracker.Api.Exceptions
 {
@@ -18,22 +18,35 @@ namespace CryptoTracker.Api.Exceptions
             Exception exception,
             CancellationToken cancellationToken)
         {
-            _logger.LogError(
-                exception,
-                "Beklenmeyen bir hata oluştu.");
-
-            var problemDetails = new ProblemDetails
+            var (statusCode, message) = exception switch
             {
-                Status = StatusCodes.Status500InternalServerError,
-                Title = "Sunucu hatası",
-                Detail = "İşlem sırasında beklenmeyen bir hata oluştu."
+                ArgumentException => (
+                    StatusCodes.Status400BadRequest,
+                    exception.Message),
+                UnauthorizedAccessException => (
+                    StatusCodes.Status401Unauthorized,
+                    exception.Message),
+                InvalidOperationException => (
+                    StatusCodes.Status409Conflict,
+                    exception.Message),
+                _ => (
+                    StatusCodes.Status500InternalServerError,
+                    "İşlem sırasında beklenmeyen bir hata oluştu.")
             };
 
-            httpContext.Response.StatusCode =
-                StatusCodes.Status500InternalServerError;
+            if (statusCode == StatusCodes.Status500InternalServerError)
+            {
+                _logger.LogError(exception, "Beklenmeyen bir hata oluştu.");
+            }
+            else
+            {
+                _logger.LogWarning(exception, "İşlenen bir uygulama hatası oluştu.");
+            }
+
+            httpContext.Response.StatusCode = statusCode;
 
             await httpContext.Response.WriteAsJsonAsync(
-                problemDetails,
+                ApiResponse<object?>.Fail(message),
                 cancellationToken);
 
             return true;

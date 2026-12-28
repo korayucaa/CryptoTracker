@@ -1,6 +1,47 @@
 @CryptoTracker.Api_HostAddress = http://localhost:5167
 
-GET {{CryptoTracker.Api_HostAddress}}/weatherforecast/
+GET {{CryptoTracker.Api_HostAddress}}/health
 Accept: application/json
+
+###
+
+GET {{CryptoTracker.Api_HostAddress}}/api/Coins?page=1&pageSize=10
+Accept: application/json
+
+###
+
+GET {{CryptoTracker.Api_HostAddress}}/api/Coins/BTCUSDT
+Accept: application/json
+
+###
+
+GET {{CryptoTracker.Api_HostAddress}}/api/Coins/BTCUSDT/history?limit=50
+Accept: application/json
+
+###
+
+POST {{CryptoTracker.Api_HostAddress}}/api/Auth/register
+Content-Type: application/json
+
+{
+  "username": "koray_test",
+  "email": "koray.test@example.com",
+  "password": "Test1234!"
+}
+
+###
+
+POST {{CryptoTracker.Api_HostAddress}}/api/Auth/login
+Content-Type: application/json
+
+{
+  "email": "koray.test@example.com",
+  "password": "Test1234!"
+}
+
+###
+
+GET {{CryptoTracker.Api_HostAddress}}/api/Users/me
+Authorization: Bearer {{token}}
 
 ###

@@ -17,4 +17,19 @@ public interface ICoinRepository
         int page,
         int pageSize,
         CancellationToken cancellationToken = default);
+
+    Task<Coin?> GetBySymbolAsync(
+        string symbol,
+        CancellationToken cancellationToken = default);
+
+    Task AddPriceHistoryAsync(
+        IReadOnlyList<CoinPriceHistory> items,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CoinPriceHistory>> GetPriceHistoryAsync(
+        string symbol,
+        DateTime? from,
+        DateTime? to,
+        int limit,
+        CancellationToken cancellationToken = default);
 }

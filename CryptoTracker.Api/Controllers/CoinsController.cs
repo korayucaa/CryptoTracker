@@ -2,8 +2,6 @@
 using CryptoTracker.Application.Models;
 using CryptoTracker.Application.DTOs;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
 
 namespace CryptoTracker.Api.Controllers
 {
@@ -17,38 +15,7 @@ namespace CryptoTracker.Api.Controllers
         {
             _coinService = coinService;
         }
-        [HttpGet("me")]
-        [Authorize]
-        public IActionResult GetCurrentUser()
-        {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var email = User.FindFirstValue(ClaimTypes.Email);
-            var username = User.FindFirstValue(ClaimTypes.Name);
-            var role = User.FindFirstValue(ClaimTypes.Role);
 
-            return Ok(new
-            {
-                success = true,
-                message = "Kullanıcı bilgileri başarıyla getirildi.",
-                data = new
-                {
-                    userId,
-                    username,
-                    email,
-                    role
-                }
-            });
-        }
-        [HttpGet("admin")]
-        [Authorize(Roles = "Admin")]
-        public IActionResult AdminOnly()
-        {
-            return Ok(new
-            {
-                success = true,
-                message = "Admin erişimi başarılı."
-            });
-        }
         [HttpGet]
         public async Task<ActionResult<ApiResponse<PagedResponse<CoinResponseDto>>>> GetCoins(
             [FromQuery] string? symbol,
@@ -62,13 +29,10 @@ namespace CryptoTracker.Api.Controllers
                 !sortBy.Equals("priceChange", StringComparison.OrdinalIgnoreCase) &&
                 !sortBy.Equals("volume", StringComparison.OrdinalIgnoreCase))
             {
-                return BadRequest(new ApiResponse<PagedResponse<CoinResponseDto>>
-                {
-                    Success = false,
-                    Message = "Geçersiz sortBy değeri. Kullanılabilir değerler: priceChange, volume.",
-                    Data = null
-                });
+                return BadRequest(ApiResponse<PagedResponse<CoinResponseDto>>.Fail(
+                    "Geçersiz sortBy değeri. Kullanılabilir değerler: priceChange, volume."));
             }
+
             var coins = await _coinService.GetCoinsAsync(
                 symbol,
                 sortBy,
@@ -77,14 +41,60 @@ namespace CryptoTracker.Api.Controllers
                 pageSize,
                 cancellationToken);
 
-            var response = new ApiResponse<PagedResponse<CoinResponseDto>>
-            {
-                Success = true,
-                Message = "Coin listesi başarıyla getirildi.",
-                Data = coins
-            };
+            return Ok(ApiResponse<PagedResponse<CoinResponseDto>>.Ok(
+                coins,
+                "Coin listesi başarıyla getirildi."));
+        }
 
-            return Ok(response);
+        [HttpGet("{symbol}")]
+        public async Task<ActionResult<ApiResponse<CoinResponseDto>>> GetCoinBySymbol(
+            string symbol,
+            CancellationToken cancellationToken = default)
+        {
+            var coin = await _coinService.GetCoinBySymbolAsync(
+                symbol,
+                cancellationToken);
+
+            if (coin is null)
+            {
+                return NotFound(ApiResponse<CoinResponseDto>.Fail(
+                    "Coin bulunamadı."));
+            }
+
+            return Ok(ApiResponse<CoinResponseDto>.Ok(
+                coin,
+                "Coin bilgisi başarıyla getirildi."));
+        }
+
+        [HttpGet("{symbol}/history")]
+        public async Task<ActionResult<ApiResponse<IReadOnlyList<CoinPriceHistoryDto>>>> GetCoinHistory(
+            string symbol,
+            [FromQuery] DateTime? from,
+            [FromQuery] DateTime? to,
+            [FromQuery] int limit = 100,
+            CancellationToken cancellationToken = default)
+        {
+            var coin = await _coinService.GetCoinBySymbolAsync(
+                symbol,
+                cancellationToken);
+
+            if (coin is null)
+            {
+                return NotFound(
+                    ApiResponse<IReadOnlyList<CoinPriceHistoryDto>>.Fail(
+                        "Coin bulunamadı."));
+            }
+
+            var history = await _coinService.GetPriceHistoryAsync(
+                symbol,
+                from,
+                to,
+                limit,
+                cancellationToken);
+
+            return Ok(ApiResponse<IReadOnlyList<CoinPriceHistoryDto>>.Ok(
+                history,
+                "Fiyat geçmişi başarıyla getirildi."));
         }
     }
 }

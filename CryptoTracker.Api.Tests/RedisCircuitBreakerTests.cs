@@ -109,4 +109,17 @@ public class RedisCircuitBreakerTests
         Assert.True(breaker.TryEnter(out var secondProbe));
         Assert.True(secondProbe);
     }
+
+    [Fact]
+    public void RateLimitCircuitBreaker_IsIndependentFromCacheBreaker()
+    {
+        var cacheBreaker = new RedisCircuitBreaker();
+        var rateLimitBreaker = new RateLimitCircuitBreaker();
+
+        cacheBreaker.MarkUnavailable();
+
+        Assert.Equal(CircuitState.Open, cacheBreaker.State);
+        Assert.Equal(CircuitState.Closed, rateLimitBreaker.State);
+        Assert.True(rateLimitBreaker.TryEnter(out _));
+    }
 }

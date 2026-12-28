@@ -1,5 +1,6 @@
 ﻿using CryptoTracker.Application.DTOs.Auth;
 using CryptoTracker.Application.Interfaces;
+using CryptoTracker.Application.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CryptoTracker.Api.Controllers;
@@ -16,107 +17,47 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterRequest request)
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> Register(
+        RegisterRequest request)
     {
-        try
-        {
-            var result = await _authService.RegisterAsync(request);
+        var result = await _authService.RegisterAsync(request);
 
-            return Ok(new
-            {
-                success = true,
-                message = "Kullanıcı başarıyla oluşturuldu.",
-                data = result
-            });
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new
-            {
-                success = false,
-                message = ex.Message
-            });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new
-            {
-                success = false,
-                message = ex.Message
-            });
-        }
+        return Ok(ApiResponse<AuthResponse>.Ok(
+            result,
+            "Kullanıcı başarıyla oluşturuldu."));
     }
 
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequest request)
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> Login(
+        LoginRequest request)
     {
-        try
-        {
-            var result = await _authService.LoginAsync(request);
+        var result = await _authService.LoginAsync(request);
 
-            return Ok(new
-            {
-                success = true,
-                message = "Giriş başarılı.",
-                data = result
-            });
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Unauthorized(new
-            {
-                success = false,
-                message = ex.Message
-            });
-        }
+        return Ok(ApiResponse<AuthResponse>.Ok(
+            result,
+            "Giriş başarılı."));
     }
 
     [HttpPost("refresh")]
-    public async Task<IActionResult> Refresh(RefreshTokenRequest request)
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> Refresh(
+        RefreshTokenRequest request)
     {
-        try
-        {
-            var result = await _authService.RefreshTokenAsync(
-                request.RefreshToken);
+        var result = await _authService.RefreshTokenAsync(
+            request.RefreshToken);
 
-            return Ok(new
-            {
-                success = true,
-                message = "Token başarıyla yenilendi.",
-                data = result
-            });
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Unauthorized(new
-            {
-                success = false,
-                message = ex.Message
-            });
-        }
+        return Ok(ApiResponse<AuthResponse>.Ok(
+            result,
+            "Token başarıyla yenilendi."));
     }
+
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(
-    [FromBody] RefreshTokenRequest request)
+    public async Task<ActionResult<ApiResponse<object?>>> Logout(
+        RefreshTokenRequest request)
     {
-        try
-        {
-            await _authService.LogoutAsync(request.RefreshToken);
+        await _authService.LogoutAsync(request.RefreshToken);
 
-            return Ok(new
-            {
-                success = true,
-                message = "Çıkış başarılı."
-            });
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Unauthorized(new
-            {
-                success = false,
-                message = ex.Message
-            });
-        }
+        return Ok(ApiResponse<object?>.Ok(
+            null,
+            "Çıkış başarılı."));
     }
-
 }

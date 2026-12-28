@@ -1,6 +1,8 @@
 using CryptoTracker.Application.Interfaces;
 using CryptoTracker.Infrastructure.Services;
 using CryptoTracker.Api.Exceptions;
+using CryptoTracker.Api.Realtime;
+using CryptoTracker.Application.Models;
 using CryptoTracker.Application.Services;
 using CryptoTracker.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +10,8 @@ using CryptoTracker.Infrastructure.Repositories;
 using StackExchange.Redis;
 using CryptoTracker.Api.Middleware;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Microsoft.OpenApi;
@@ -16,6 +20,23 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var message = string.Join(
+            " ",
+            context.ModelState.Values
+                .SelectMany(value => value.Errors)
+                .Select(error => error.ErrorMessage)
+                .Where(error => !string.IsNullOrWhiteSpace(error)));
+
+        if (string.IsNullOrWhiteSpace(message))
+            message = "Geçersiz istek.";
+
+        return new BadRequestObjectResult(ApiResponse<object?>.Fail(message));
+    };
+});
 builder.Services.AddHttpLogging(options =>
 {
     options.LoggingFields =
@@ -25,6 +46,8 @@ builder.Services.AddHttpLogging(options =>
         Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.Duration;
 });
 builder.Services.AddMemoryCache();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IPriceUpdatePublisher, SignalRPriceUpdatePublisher>();
 builder.Services.AddScoped<IPasswordService, PasswordService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
@@ -48,6 +71,7 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(
 
 builder.Services.AddSingleton<IRedisLockService, RedisLockService>();
 builder.Services.AddSingleton<RedisCircuitBreaker>();
+builder.Services.AddSingleton<RateLimitCircuitBreaker>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(
@@ -57,9 +81,52 @@ builder.Services.AddScoped<ICoinService, CoinService>();
 builder.Services.AddHostedService<CoinBackgroundService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient<ICoinMarketDataService, BinanceCoinMarketDataService>(client =>
 {
     client.BaseAddress = new Uri("https://data-api.binance.vision/");
+});
+
+var corsOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? [];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Default", policy =>
+    {
+        if (corsOrigins.Length == 0 ||
+            builder.Environment.IsDevelopment() ||
+            builder.Environment.IsEnvironment("Testing"))
+        {
+            if (corsOrigins.Length == 0)
+            {
+                policy.SetIsOriginAllowed(_ => true);
+            }
+            else
+            {
+                policy.WithOrigins(corsOrigins);
+            }
+
+            policy
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+            return;
+        }
+
+        policy
+            .WithOrigins(corsOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 });
 
 //builder.Services.AddOpenApi();
@@ -115,7 +182,8 @@ builder.Services
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
 
-            RoleClaimType = System.Security.Claims.ClaimTypes.Role
+            RoleClaimType = System.Security.Claims.ClaimTypes.Role,
+            NameClaimType = System.Security.Claims.ClaimTypes.Name
         };
     });
 
@@ -123,6 +191,14 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    dbContext.Database.Migrate();
+}
+
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseHttpLogging();
 
@@ -133,7 +209,13 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment() &&
+    !app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseCors("Default");
 
 if (builder.Configuration.GetValue<bool>(
     "RateLimiting:Enabled", true))
@@ -143,6 +225,8 @@ if (builder.Configuration.GetValue<bool>(
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks("/health");
+app.MapHub<PricesHub>("/hubs/prices");
 
 app.Run();
 

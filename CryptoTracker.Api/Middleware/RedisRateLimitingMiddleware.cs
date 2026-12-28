@@ -34,7 +34,7 @@ public class RedisRateLimitingMiddleware
     public async Task InvokeAsync(
         HttpContext context,
         IConnectionMultiplexer redis,
-        RedisCircuitBreaker circuitBreaker)
+        RateLimitCircuitBreaker circuitBreaker)
     {
         // Swagger gibi API dışındaki yolları sınırlama.
         if (!context.Request.Path.StartsWithSegments("/api"))
@@ -47,10 +47,14 @@ public class RedisRateLimitingMiddleware
             .MapToIPv4()
             .ToString() ?? "unknown";
 
-        // Circuit Breaker Redis isteğine izin vermiyor.
+        // Cache circuit breaker'dan bağımsız: Redis down olsa bile API açık kalır.
         if (!circuitBreaker.TryEnter(out var isHalfOpenProbe))
         {
-            await ReturnServiceUnavailable(context);
+            _logger.LogWarning(
+                "Rate limiting Redis Circuit Breaker açık. İstek sınırlaması atlanıyor. IP: {IpAddress}",
+                ipAddress);
+
+            await _next(context);
             return;
         }
 
@@ -117,9 +121,9 @@ public class RedisRateLimitingMiddleware
 
             _logger.LogError(
                 ex,
-                "Rate Limiting için Redis kullanılamıyor. Circuit Breaker açıldı.");
+                "Rate Limiting için Redis kullanılamıyor. Circuit Breaker açıldı. İstek sınırlaması atlanıyor.");
 
-            await ReturnServiceUnavailable(context);
+            await _next(context);
             return;
         }
         finally
@@ -131,18 +135,5 @@ public class RedisRateLimitingMiddleware
         }
 
         await _next(context);
-    }
-
-    private static async Task ReturnServiceUnavailable(
-        HttpContext context)
-    {
-        context.Response.StatusCode =
-            StatusCodes.Status503ServiceUnavailable;
-
-        await context.Response.WriteAsJsonAsync(new
-        {
-            success = false,
-            message = "İstek sınırlama servisi şu anda kullanılamıyor."
-        });
     }
 }

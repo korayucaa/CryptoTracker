@@ -15,6 +15,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseEnvironment("Testing");
+
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IHostedService>();
@@ -32,7 +34,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
                     ["ConnectionStrings:Redis"] =
                         "localhost:6379,defaultDatabase=2",
 
-                    ["RateLimiting:Enabled"] = "false"
+                    ["RateLimiting:Enabled"] = "false",
+
+                    ["Jwt:Key"] =
+                        "TEST-ONLY-CHANGE-ME-32CHARS-MINIMUM-KEY!",
+
+                    ["Jwt:Issuer"] = "CryptoTracker",
+
+                    ["Jwt:Audience"] = "CryptoTrackerClient"
                 });
         });
     }

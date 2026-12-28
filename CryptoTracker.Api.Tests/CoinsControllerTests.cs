@@ -369,5 +369,52 @@ public class CoinsControllerTests : IClassFixture<CustomWebApplicationFactory>
             items[0].GetProperty("currentPrice").GetDecimal());
     }
 
+    [Fact]
+    public async Task GetCoinBySymbol_WhenExists_ReturnsCoin()
+    {
+        var response = await _client.GetAsync("/api/Coins/BTCUSDT");
 
+        var content = await response.Content.ReadAsStringAsync();
+        using var jsonDocument = JsonDocument.Parse(content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            "BTCUSDT",
+            jsonDocument.RootElement
+                .GetProperty("data")
+                .GetProperty("symbol")
+                .GetString());
+    }
+
+    [Fact]
+    public async Task GetCoinBySymbol_WhenMissing_ReturnsNotFound()
+    {
+        var response = await _client.GetAsync("/api/Coins/UNKNOWN");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetCoinHistory_WhenExists_ReturnsHistory()
+    {
+        var response = await _client.GetAsync("/api/Coins/BTCUSDT/history");
+
+        var content = await response.Content.ReadAsStringAsync();
+        using var jsonDocument = JsonDocument.Parse(content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            2,
+            jsonDocument.RootElement
+                .GetProperty("data")
+                .GetArrayLength());
+    }
+
+    [Fact]
+    public async Task GetCoinHistory_WhenMissing_ReturnsNotFound()
+    {
+        var response = await _client.GetAsync("/api/Coins/UNKNOWN/history");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
 }

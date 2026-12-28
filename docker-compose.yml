@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
     depends_on:
       cryptotracker-db:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
 
@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
     depends_on:
       cryptotracker-db:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
 
@@ -57,6 +57,11 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d CryptoTrackerDb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine

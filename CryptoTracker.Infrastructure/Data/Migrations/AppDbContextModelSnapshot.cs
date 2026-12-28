@@ -61,6 +61,38 @@ namespace CryptoTracker.Infrastructure.Data.Migrations
                     b.ToTable("Coins");
                 });
 
+            modelBuilder.Entity("CryptoTracker.Domain.Entities.CoinPriceHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PriceChange24h")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal>("Volume24h")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Symbol", "RecordedAt");
+
+                    b.ToTable("CoinPriceHistories");
+                });
+
             modelBuilder.Entity("CryptoTracker.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
